@@ -104,6 +104,7 @@
   <Description/>
   <Dependencies/>
   <VirtualDirectory Name="root">
+    <File Name="make.sh"/>
     <File Name=".editorconfig"/>
     <File Name="ssdpd.conf.debug"/>
     <File Name="readme.md"/>
@@ -202,14 +203,9 @@ make</BuildCommand>
       <PreBuild/>
       <PostBuild/>
       <CustomBuild Enabled="yes">
-        <Target Name="Configure">mkdir $(ProjectPath)/$(ConfigurationName) &amp;&amp;
-cd $(ProjectPath)/$(ConfigurationName) &amp;&amp;
-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_VERBOSE_MAKEFILE=true ..
-
-</Target>
-        <RebuildCommand/>
-        <CleanCommand>rm -rf $(ProjectPath)/$(ConfigurationName)</CleanCommand>
-        <BuildCommand>make -C $(ProjectPath)/$(ConfigurationName) -j`getconf NPROCESSORS_ONLN`</BuildCommand>
+        <RebuildCommand>sh $(ProjectPath)/make.sh</RebuildCommand>
+        <CleanCommand/>
+        <BuildCommand>sh $(ProjectPath)/make.sh</BuildCommand>
         <PreprocessFileCommand/>
         <SingleFileCommand/>
         <MakefileGenerationCommand/>

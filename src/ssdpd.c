@@ -67,11 +67,24 @@
 	xml_get_val_uint32_args(cfg_file_buf, cfg_file_buf_size, next_pos, \
 	    val_ret, (const uint8_t*)"ssdpd", ##args)
 
+static tp_p g_tp = NULL;
+
+
+static void
+tp_signal_handler(int sig) {
+
+	switch (sig) {
+	case SIGINT:
+	case SIGTERM:
+		tp_shutdown(g_tp);
+		break;
+	}
+}
+
 
 int
 main(int argc, char *argv[]) {
 	int error;
-	tp_p tp = NULL;
 	upnp_ssdp_p upnp_ssdp = NULL; /* UPnP SSDP server. */
 	cmd_line_data_t cmd_line_data;
 
@@ -147,7 +160,7 @@ main(int argc, char *argv[]) {
 	memset(&tp_prms, 0x00, sizeof(tp_prms));
 	strlcpy(tp_prms.name, "Events pool", sizeof(tp_prms.name));
 	tp_prms.flags = TP_P_F_CLOEXEC;
-	error = tp_create(&tp_s, &tp_prms, &tp);
+	error = tp_create(&tp_s, &tp_prms, &g_tp);
 	if (0 != error) {
 		SYSLOG_ERR(LOG_CRIT, error, "tp_create().");
 		goto err_out;
@@ -190,7 +203,7 @@ main(int argc, char *argv[]) {
 		memcpy(ssdp_st.http_server, data, data_size);
 	}
 	/* Create SSDP receiver. */
-	error = upnp_ssdp_create(tp, &ssdp_st, &upnp_ssdp);
+	error = upnp_ssdp_create(g_tp, &ssdp_st, &upnp_ssdp);
 	if (0 != error) {
 		SYSLOG_ERR(LOG_CRIT, error, "upnp_ssdp_create().");
 		return (error);
@@ -404,21 +417,20 @@ no_svc_type:
 		goto err_out;
 	}
 
-	tp_signal_handler_add_tp(tp);
 	signal_install(tp_signal_handler);
 
 	write_pid(cmd_line_data.pid_file_name); /* Store pid to file. */
 	set_user_and_group(cmd_line_data.pw_uid, cmd_line_data.pw_gid); /* Drop rights. */
 
 	/* Create and start threads. */
-	error = tp_threads_create(tp);
+	error = tp_threads_create(g_tp);
 	if (0 != error) {
 		SYSLOG_ERR(LOG_CRIT, error, "tp_threads_create().");
 		goto err_out;
 	}
 
 	/* Receive and process packets. */
-	error = tp_shutdown_wait(tp);
+	error = tp_shutdown_wait(g_tp);
 	if (0 != error) {
 		SYSLOG_ERR(LOG_ERR, error, "tp_shutdown_wait().");
 	}
@@ -429,7 +441,7 @@ err_out:
 	if (NULL != cmd_line_data.pid_file_name) {
 		unlink(cmd_line_data.pid_file_name); /* Remove pid file. */
 	}
-	tp_destroy(tp);
+	tp_destroy(g_tp);
 	syslog(LOG_NOTICE, "Exiting.");
 	closelog();
 
